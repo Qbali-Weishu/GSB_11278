@@ -180,14 +180,19 @@ class TreemapView(QGraphicsView):
         self.items = []
         
         if not self.current_data or 'items' not in self.current_data:
-            self._show_empty_state()
+            self._show_empty_state("无数据")
             return
         
         items = self.current_data['items']
         total_size = self.current_data.get('total_size', 0)
+        current_path = self.current_data.get('path', '/')
         
-        if not items or total_size <= 0:
-            self._show_empty_state()
+        if not items:
+            self._show_empty_state(f"目录为空\n\n路径: {current_path}")
+            return
+        
+        if total_size <= 0:
+            self._show_empty_state(f"目录总大小为 0\n\n路径: {current_path}\n\n提示: 该目录可能没有文件或权限受限")
             return
         
         sizes = [item['size'] for item in items]
@@ -227,16 +232,17 @@ class TreemapView(QGraphicsView):
             if qrect.width() > 60 and qrect.height() > 40:
                 self._add_label(treemap_item, item_data, qrect)
 
-    def _show_empty_state(self):
+    def _show_empty_state(self, message: str = "无数据或目录为空"):
         self.scene.clear()
         
         view_rect = self.viewport().rect()
         center_x = view_rect.width() / 2
         center_y = view_rect.height() / 2
         
-        text = QGraphicsTextItem("📭 无数据或目录为空")
+        text = QGraphicsTextItem(f"📭 {message}")
         text.setDefaultTextColor(QColor("#9ca3af"))
-        text.setFont(QFont("Arial", 16, QFont.Medium))
+        text.setFont(QFont("Arial", 14, QFont.Medium))
+        text.setTextWidth(500)
         
         text_rect = text.boundingRect()
         text.setPos(center_x - text_rect.width() / 2, center_y - text_rect.height() / 2)

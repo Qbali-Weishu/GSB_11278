@@ -23,6 +23,7 @@ class DirectoryLoaderThread(QThread):
         self.ssh_client = ssh_client
         self.path = path
         self.signals = WorkerSignals()
+        self._is_cancelled = False
         
     def run(self):
         try:
@@ -31,8 +32,17 @@ class DirectoryLoaderThread(QThread):
             dirs = []
             files = []
             
+            total_items = len(items)
+            processed = 0
+            
             for item in items:
+                if self._is_cancelled:
+                    break
+                    
                 if item['is_dir']:
+                    processed += 1
+                    self.signals.progress.emit(processed, total_items, f"正在计算: {item['name']}")
+                    item['size'] = self.ssh_client.get_directory_size(item['path'])
                     dirs.append(item)
                 else:
                     files.append(item)
@@ -44,6 +54,9 @@ class DirectoryLoaderThread(QThread):
             self.signals.finished.emit(result)
         except Exception as e:
             self.signals.error.emit(str(e))
+    
+    def cancel(self):
+        self._is_cancelled = True
 
 
 class FileTransferThread(QThread):
@@ -352,7 +365,7 @@ class FileBrowserWindow(QDialog):
             tree_item.setData(0, Qt.UserRole, item)
             
             if item['is_dir']:
-                tree_item.setText(1, "-")
+                tree_item.setText(1, self._format_size(item['size']))
                 tree_item.setText(2, "文件夹")
                 tree_item.setIcon(0, QIcon())
             else:

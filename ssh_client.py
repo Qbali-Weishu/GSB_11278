@@ -1,7 +1,7 @@
 import paramiko
 import os
 import stat
-from typing import List, Dict, Any, Optional, Tuple
+from typing import List, Dict, Any, Optional, Tuple, Callable
 from config import SSH_CONFIG
 
 
@@ -10,6 +10,7 @@ class SSHClient:
         self.ssh: Optional[paramiko.SSHClient] = None
         self.sftp: Optional[paramiko.SFTPClient] = None
         self.connected = False
+        self._cancel_flag = False
 
     def connect(self) -> bool:
         try:
@@ -24,17 +25,22 @@ class SSHClient:
             )
             self.sftp = self.ssh.open_sftp()
             self.connected = True
+            self._cancel_flag = False
             return True
         except Exception as e:
             print(f"SSH连接失败: {e}")
             return False
 
     def disconnect(self):
+        self._cancel_flag = True
         if self.sftp:
             self.sftp.close()
         if self.ssh:
             self.ssh.close()
         self.connected = False
+
+    def cancel_operation(self):
+        self._cancel_flag = True
 
     def execute_command(self, command: str) -> Tuple[str, str, int]:
         if not self.connected:
@@ -74,50 +80,87 @@ class SSHClient:
         except Exception:
             return 0
 
-    def get_directory_size(self, path: str, max_depth: int = 2) -> int:
+    def get_directory_size(self, path: str, progress_callback: Optional[Callable[[int], None]] = None) -> int:
         if not self.connected:
             return 0
+        
+        self._cancel_flag = False
+        
         try:
-            command = f"du -sb {self._escape_path(path)}"
-            output, error, code = self.execute_command(command)
-            if code == 0 and output:
-                parts = output.strip().split()
-                if parts:
-                    return int(parts[0])
+            total = self._get_directory_size_recursive_full(path, progress_callback)
+            return total
         except Exception as e:
             print(f"获取目录大小失败: {e}")
-        return self._get_directory_size_recursive(path, max_depth)
-
-    def _get_directory_size_recursive(self, path: str, depth: int) -> int:
-        if depth <= 0:
             return 0
+
+    def _get_directory_size_recursive_full(self, path: str, progress_callback: Optional[Callable[[int], None]] = None, 
+                                           _count: int = 0, _batch_size: int = 50) -> int:
+        if self._cancel_flag:
+            return 0
+        
         total = 0
         try:
             for attr in self.sftp.listdir_attr(path):
+                if self._cancel_flag:
+                    break
+                    
                 item_path = os.path.join(path, attr.filename).replace('\\', '/')
+                
                 if stat.S_ISDIR(attr.st_mode):
-                    total += self._get_directory_size_recursive(item_path, depth - 1)
+                    if attr.filename not in ['.', '..']:
+                        total += self._get_directory_size_recursive_full(
+                            item_path, progress_callback, _count + 1, _batch_size
+                        )
                 else:
                     total += attr.st_size
+                    
+                    if progress_callback and _count % _batch_size == 0:
+                        progress_callback(_count)
+                        
+        except PermissionError:
+            pass
         except Exception:
             pass
+            
         return total
 
-    def get_directory_usage(self, path: str) -> Dict[str, Any]:
+    def get_directory_usage(self, path: str, progress_callback: Optional[Callable[[str], None]] = None) -> Dict[str, Any]:
         if not self.connected:
-            return {'error': '未连接'}
+            return {'error': '未连接到服务器'}
+        
+        self._cancel_flag = False
+        
         try:
             items = self.list_directory(path)
+            if not items:
+                return {
+                    'path': path,
+                    'items': [],
+                    'total_size': 0
+                }
+            
             result = {
                 'path': path,
                 'items': [],
                 'total_size': 0
             }
+            
+            processed = 0
+            total_items = len(items)
+            
             for item in items:
+                if self._cancel_flag:
+                    return {'error': '操作已取消'}
+                
+                if progress_callback:
+                    processed += 1
+                    progress_callback(f"正在计算: {item['name']} ({processed}/{total_items})")
+                
                 if item['is_dir']:
-                    size = self.get_directory_size(item['path'], max_depth=2)
+                    size = self.get_directory_size(item['path'])
                 else:
                     size = item['size']
+                
                 item_info = {
                     'name': item['name'],
                     'path': item['path'],
@@ -126,10 +169,17 @@ class SSHClient:
                 }
                 result['items'].append(item_info)
                 result['total_size'] += size
+            
             result['items'].sort(key=lambda x: x['size'], reverse=True)
+            
             return result
+            
+        except PermissionError as e:
+            return {'error': f'权限不足，无法访问目录: {path}'}
+        except FileNotFoundError as e:
+            return {'error': f'目录不存在: {path}'}
         except Exception as e:
-            return {'error': str(e)}
+            return {'error': f'加载目录失败: {str(e)}'}
 
     def download_file(self, remote_path: str, local_path: str) -> bool:
         if not self.connected:
