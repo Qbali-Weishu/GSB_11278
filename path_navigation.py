@@ -24,39 +24,154 @@ class PathNavigation(QWidget):
         self.max_history = 50
         
         self._setup_ui()
+        self._apply_fluent_style()
+        
+    def _apply_fluent_style(self):
+        self.setStyleSheet("""
+            PathNavigation {
+                background-color: #ffffff;
+                border-bottom: 1px solid #e5e7eb;
+            }
+            
+            QPushButton {
+                background-color: #ffffff;
+                color: #374151;
+                border: 1px solid #d1d5db;
+                padding: 8px 12px;
+                border-radius: 8px;
+                font-weight: 500;
+            }
+            QPushButton:hover {
+                background-color: #f9fafb;
+                border-color: #9ca3af;
+            }
+            QPushButton:pressed {
+                background-color: #f3f4f6;
+            }
+            QPushButton:disabled {
+                background-color: #f3f4f6;
+                color: #9ca3af;
+                border-color: #e5e7eb;
+            }
+            
+            QPushButton[class="nav"] {
+                min-width: 36px;
+                min-height: 36px;
+                padding: 6px 8px;
+                font-size: 14px;
+            }
+            
+            QPushButton[class="primary"] {
+                background-color: #3b82f6;
+                color: #ffffff;
+                border: none;
+            }
+            QPushButton[class="primary"]:hover {
+                background-color: #2563eb;
+            }
+            QPushButton[class="primary"]:pressed {
+                background-color: #1d4ed8;
+            }
+            
+            QComboBox {
+                padding: 10px 14px;
+                border: 1px solid #d1d5db;
+                border-radius: 8px;
+                background-color: #ffffff;
+                color: #1f2937;
+            }
+            QComboBox:focus {
+                border: 2px solid #3b82f6;
+            }
+            QComboBox::drop-down {
+                border: none;
+                width: 30px;
+            }
+            QComboBox::down-arrow {
+                image: none;
+                border-left: 5px solid transparent;
+                border-right: 5px solid transparent;
+                border-top: 6px solid #6b7280;
+                margin-right: 8px;
+            }
+            QComboBox QAbstractItemView {
+                background-color: #ffffff;
+                border: 1px solid #e5e7eb;
+                border-radius: 8px;
+                selection-background-color: #eff6ff;
+                selection-color: #1d4ed8;
+                padding: 4px;
+            }
+            
+            QLabel {
+                color: #374151;
+                font-weight: 500;
+            }
+            
+            QFrame[class="separator"] {
+                background-color: #e5e7eb;
+            }
+            
+            QMenu {
+                background-color: #ffffff;
+                border: 1px solid #e5e7eb;
+                border-radius: 12px;
+                padding: 8px;
+            }
+            QMenu::item {
+                padding: 10px 16px;
+                border-radius: 8px;
+                color: #374151;
+            }
+            QMenu::item:selected {
+                background-color: #eff6ff;
+                color: #1d4ed8;
+            }
+            QMenu::item:disabled {
+                color: #9ca3af;
+            }
+            QMenu::separator {
+                height: 1px;
+                background-color: #e5e7eb;
+                margin: 4px 12px;
+            }
+        """)
         
     def _setup_ui(self):
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(5, 5, 5, 5)
-        layout.setSpacing(5)
+        layout.setContentsMargins(12, 10, 12, 10)
+        layout.setSpacing(8)
         
-        self.btn_back = QPushButton("←")
+        self.btn_back = QPushButton("◀")
         self.btn_back.setToolTip("返回上级目录")
-        self.btn_back.setFixedWidth(40)
+        self.btn_back.setProperty("class", "nav")
+        self.btn_back.setFixedSize(40, 40)
         self.btn_back.clicked.connect(self._on_back_clicked)
         layout.addWidget(self.btn_back)
         
-        self.btn_forward = QPushButton("→")
+        self.btn_forward = QPushButton("▶")
         self.btn_forward.setToolTip("前进")
-        self.btn_forward.setFixedWidth(40)
+        self.btn_forward.setProperty("class", "nav")
+        self.btn_forward.setFixedSize(40, 40)
         self.btn_forward.clicked.connect(self._on_forward_clicked)
         self.btn_forward.setEnabled(False)
         layout.addWidget(self.btn_forward)
         
         self.btn_history = QPushButton("☰")
         self.btn_history.setToolTip("历史记录")
-        self.btn_history.setFixedWidth(40)
+        self.btn_history.setProperty("class", "nav")
+        self.btn_history.setFixedSize(40, 40)
         self.btn_history.clicked.connect(self._show_history_menu)
         layout.addWidget(self.btn_history)
         
         separator1 = QFrame()
         separator1.setFrameShape(QFrame.VLine)
-        separator1.setFrameShadow(QFrame.Sunken)
-        separator1.setFixedWidth(2)
+        separator1.setProperty("class", "separator")
+        separator1.setFixedWidth(1)
         layout.addWidget(separator1)
         
-        self.path_label = QLabel("路径:")
-        self.path_label.setFont(QFont("Arial", 10, QFont.Bold))
+        self.path_label = QLabel("📍 路径:")
+        self.path_label.setStyleSheet("font-size: 13px;")
         layout.addWidget(self.path_label)
         
         self.path_combo = QComboBox()
@@ -69,13 +184,14 @@ class PathNavigation(QWidget):
         
         self.btn_go = QPushButton("前往")
         self.btn_go.setToolTip("跳转到输入的路径")
+        self.btn_go.setProperty("class", "primary")
         self.btn_go.clicked.connect(self._on_go_clicked)
         layout.addWidget(self.btn_go)
         
         separator2 = QFrame()
         separator2.setFrameShape(QFrame.VLine)
-        separator2.setFrameShadow(QFrame.Sunken)
-        separator2.setFixedWidth(2)
+        separator2.setProperty("class", "separator")
+        separator2.setFixedWidth(1)
         layout.addWidget(separator2)
         
         self.btn_home = QPushButton("🏠 主目录")
@@ -139,7 +255,7 @@ class PathNavigation(QWidget):
                 self.path_combo.removeItem(i)
     
     def _update_navigation_buttons(self):
-        self.btn_back.setEnabled(self.history_index > 0)
+        self.btn_back.setEnabled(self.history_index > 0 or self.current_path != "/")
         self.btn_forward.setEnabled(self.history_index < len(self.history) - 1)
         
         is_root = self.current_path == "/"
@@ -188,14 +304,19 @@ class PathNavigation(QWidget):
         menu = QMenu(self)
         
         if not self.history:
-            action = QAction("无历史记录", menu)
+            action = QAction("📭 无历史记录", menu)
             action.setEnabled(False)
             menu.addAction(action)
         else:
-            for i, path in enumerate(reversed(self.history[-10:])):
+            title_action = QAction("📜 最近访问", menu)
+            title_action.setEnabled(False)
+            menu.addAction(title_action)
+            menu.addSeparator()
+            
+            for i, path in enumerate(reversed(self.history[-15:])):
                 display_path = path
-                if len(display_path) > 40:
-                    display_path = "..." + display_path[-37:]
+                if len(display_path) > 50:
+                    display_path = "..." + display_path[-47:]
                 
                 action = QAction(display_path, menu)
                 action.setData(path)
