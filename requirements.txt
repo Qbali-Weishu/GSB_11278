@@ -1,0 +1,4 @@
+PyQt5>=5.15.0
+paramiko>=3.0.0
+python-dotenv>=1.0.0
+squarify>=0.4.3
